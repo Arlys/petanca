@@ -2,6 +2,8 @@
 
 Petanca 3D 1 contra 1 para navegador (Three.js, Rapier, PeerJS).
 
+Jugar: https://arlys.github.io/petanca/
+
 - `npm install` y `npm run dev`: desarrollo.
 - `npm run build`: genera `dist/index.html`, un único archivo que contiene todo el juego.
 - `npm test`: reglas y física. Tras compilar, `node test/online.mjs` prueba dos navegadores conectados y `node test/local.mjs <carpeta>` juega una mano y guarda capturas.
