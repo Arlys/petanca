@@ -8,8 +8,9 @@ export const BOULES = 3, TARGET = 13, JACK_MIN = 6, JACK_MAX = 10;
 export const isOut = (x, z, r = 0) =>
   Math.abs(x) > COURT.halfW + r || z < COURT.zFar - r || z > COURT.zNear + r;
 
-export function newGame(names, starter = 0) {
-  return { names, score: [0, 0], end: 1, starter, phase: 'jack', turn: starter, last: starter,
+// seq cuenta las jugadas: sirve para detectar si a un jugador le falta alguna.
+export function newGame(names, starter = 0, seq = 0) {
+  return { seq, names, score: [0, 0], end: 1, starter, phase: 'jack', turn: starter, last: starter,
     left: [BOULES, BOULES], jack: null, balls: [], note: '', result: null };
 }
 
@@ -47,7 +48,7 @@ function finish(g, winner, points, note) {
 
 // final: [{ id, x, y, z, out }] con el boliche como id 'jack'
 export function applyThrow(g0, final) {
-  const g = { ...g0, left: [...g0.left], balls: g0.balls.map(b => ({ ...b })), note: '' };
+  const g = { ...g0, seq: g0.seq + 1, left: [...g0.left], balls: g0.balls.map(b => ({ ...b })), note: '' };
   const by = Object.fromEntries(final.map(f => [f.id, f]));
   if (g.phase === 'jack') {
     const j = by.jack, len = Math.hypot(j.x, j.z);

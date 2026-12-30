@@ -90,11 +90,13 @@ function loftUI() {
 }
 
 // ---- tiradas ----
+let lastThrow = null, behind = 0;
 function shoot() {
   const id = currentId(G), shot = { yaw: aim.yaw, loft: aim.loft * RAD, power: aim.power };
   $('#mark').style.left = `${aim.power * 100}%`;
   const s = simulate(G, id, shot);
-  net?.send({ k: 'throw', ...s, data: s.data.buffer });
+  lastThrow = { k: 'throw', seq: G.seq, ...s, data: s.data.buffer };
+  net?.send(lastThrow);
   commit(s);
 }
 function commit(s) {
@@ -105,7 +107,7 @@ function commit(s) {
 }
 const toI16 = d => { const u = d instanceof ArrayBuffer ? new Uint8Array(d) : new Uint8Array(d.buffer, d.byteOffset, d.byteLength); return new Int16Array(u.slice().buffer); };
 function receiveThrow(m) {
-  if (!G || G.turn === me || m.id !== currentId(G)) return;
+  if (!G || G.turn === me || m.seq !== G.seq || m.id !== currentId(G)) return;
   const known = new Set([m.id, 'jack', ...G.balls.map(b => b.id)]);
   const data = toI16(m.data);
   if (!Array.isArray(m.final) || !m.final.every(f => known.has(f.id) && [f.x, f.y, f.z].every(Number.isFinite)) || !m.final.some(f => f.id === m.id)) return;
@@ -168,7 +170,7 @@ function frame(now) {
     if (keys.a) aim.yaw -= dt * .06; if (keys.d) aim.yaw += dt * .06;
     if (keys.w) setLoft(aim.loft + dt * 25); if (keys.s) setLoft(aim.loft - dt * 25);
     aim.yaw = THREE.MathUtils.clamp(aim.yaw, -.3, .3);
-    if (net && now - lastSent > 80) { lastSent = now; net.send({ k: 'aim', yaw: aim.yaw, p: aim.charging ? aim.power : 0 }); }
+    if (net && now - lastSent > (net.path === 'directa' ? 80 : 250)) { lastSent = now; net.send({ k: 'aim', yaw: aim.yaw, p: aim.charging ? aim.power : 0 }, true); }
   }
   arrow.visible = !!idle && !peek; arrow.rotation.z = -(mine ? aim.yaw : remote.yaw);
   if (idle) { arrow.material.color.set(COLORS[V.turn]); const p = mine ? (aim.charging ? aim.power : 0) : remote.power, m = meshes.get(currentId(V)); m?.position.set(RELEASE.x, RELEASE.y - Math.sin(p * 1.5) * .22, RELEASE.z + p * .45); }
@@ -214,11 +216,11 @@ document.querySelectorAll('#lofts button').forEach(b => (b.onclick = () => { set
 // ---- partida y menú ----
 function load(g) {
   G = V = g; queue = []; anim = null; hold = 0; paused = false; aim.charging = false; $('#mark').style.left = '-1cqw';
-  $('#menu').hidden = true; $('#hud').hidden = false; $('#over').hidden = true; syncMeshes(); hud(); announce();
+  showPath(); $('#menu').hidden = true; $('#hud').hidden = false; $('#over').hidden = true; syncMeshes(); hud(); announce();
   if (V.phase === 'over') over();
 }
 function menu(err = '') {
-  net?.close(); net = null; G = V = null; queue = []; anim = null; hold = 0; mode = null; paused = false; tries = 0;
+  net?.close(); net = null; G = V = null; queue = []; anim = null; hold = 0; mode = null; paused = false; showPath();
   for (const m of meshes.values()) scene.remove(m); meshes.clear(); hideToast();
   arrow.visible = ring.visible = false; limits.forEach(l => (l.visible = false));
   $('#menu').hidden = $('#home').hidden = false; $('#hud').hidden = $('#over').hidden = $('#wait').hidden = true; $('#err').textContent = err;
@@ -228,29 +230,36 @@ const clean = n => String(n ?? '').slice(0, 14) || 'Rival';
 function waiting(text, code = '') { $('#menu').hidden = $('#wait').hidden = false; $('#home').hidden = true; $('#waitText').textContent = text; $('#codeOut').textContent = code; $('#copy').hidden = !code; $('#copy').textContent = shareable() ? 'Copiar enlace' : 'Copiar código'; }
 const shareable = () => location.protocol.startsWith('http');
 
-let tries = 0;
 function online(host, code) {
-  net?.close(); mode = host ? 'host' : 'guest'; me = host ? 0 : 1;
+  net?.close(); mode = host ? 'host' : 'guest'; me = host ? 0 : 1; behind = 0; lastThrow = null;
   net = new Net({
-    ready: c => { if (!G) waiting('Pásale este código a tu amigo. La partida empieza en cuanto se una.', c); },
-    open: () => { if (!host) net.send({ k: 'hello', name: myName() }); },
+    ready: c => { if (!G) waiting('Pásale este código a tu amigo y deja esta página abierta. La partida empieza en cuanto se una.', c); },
     data: m => {
       if (m.k === 'hello' && host) {
-        const names = [myName(), clean(m.name)]; if (names[0] === names[1]) names[1] += ' 2';
-        load(G ? { ...G, names } : newGame(names, Math.random() < .5 ? 0 : 1)); net.send({ k: 'state', g: G });
-      } else if (m.k === 'state' && !host) { tries = 0; load(m.g); }
-      else if (m.k === 'full') menu('Esa partida ya está completa.');
+        if (!G || paused) { const names = [myName(), clean(m.name)]; if (names[0] === names[1]) names[1] += ' 2';
+          load(G ? { ...G, names } : newGame(names, Math.random() < .5 ? 0 : 1)); }
+        net.send({ k: 'state', g: G });
+      } else if (m.k === 'state' && !host) { if (!G || paused || m.g.seq !== G.seq) load(m.g); }
       else if (m.k === 'aim') { remote.yaw = +m.yaw || 0; remote.power = +m.p || 0; }
       else if (m.k === 'throw') { remote.power = 0; receiveThrow(m); }
       else if (m.k === 'again' && host && G?.phase === 'over') again();
     },
-    lost: () => { if (!G) return; paused = true; hud(); if (host) toast(`${G.names[1]} se ha desconectado. Puede volver con el código ${net.code}`, 0); else rejoin(code); },
-    fail: t => { if (G && !host && tries < 5) rejoin(code); else menu(t); },
-  });
-  if (host) { waiting('Creando la partida…'); net.host(); } else { if (!G) waiting('Conectando…'); net.join(code); }
+    // Si al otro le falta una jugada en dos avisos seguidos, se perdió por el camino: se repite.
+    ping: n => {
+      if (!G || n >= G.seq) { behind = 0; return; }
+      if (++behind < 2) return; behind = 0;
+      if (host) net.send({ k: 'state', g: G }); else if (lastThrow) net.send(lastThrow);
+    },
+    lost: () => { if (!G) return; paused = true; hud(); toast(host ? `${G.names[1]} se ha desconectado. Puede volver con el código ${net.code}` : 'Conexión perdida. Reconectando…', 0); },
+    path: () => showPath(),
+    fail: t => menu(t),
+  }, () => G?.seq ?? 0);
+  net.name = myName();
+  waiting(host ? 'Creando la partida…' : 'Conectando…');
+  if (host) net.host(); else net.join(code);
 }
-function rejoin(code) { tries++; paused = true; toast('Conexión perdida. Reconectando…', 0); setTimeout(() => { if (mode === 'guest') online(false, code); }, 2500); }
-function again() { const g = newGame(G.names, G.result?.winner ?? 0); load(g); net?.send({ k: 'state', g }); }
+function showPath() { const p = net?.path; $('#path').textContent = !net ? '' : p === 'directa' ? 'Conexión directa' : p ? 'Conexión por servidor' : 'Sin conexión'; }
+function again() { const g = newGame(G.names, G.result?.winner ?? 0, G.seq + 1); load(g); net?.send({ k: 'state', g }); }
 
 $('#name').value = (() => { try { return localStorage.petancaName ?? ''; } catch { return ''; } })();
 $('#name').onchange = () => { try { localStorage.petancaName = $('#name').value; } catch {} };
@@ -263,4 +272,4 @@ $('#again').onclick = () => { if (mode === 'guest') { net.send({ k: 'again' }); 
 $('#mute').onclick = e => { sound.on = !sound.on; e.target.textContent = `Sonido: ${sound.on ? 'sí' : 'no'}`; e.target.blur(); };
 const hash = location.hash.slice(1).toUpperCase(); if (/^[A-Z0-9]{5}$/.test(hash)) $('#code').value = hash;
 loftUI(); requestAnimationFrame(frame);
-window.__petanca = { get G() { return G; }, get V() { return V; }, get busy() { return !!anim || queue.length > 0 || hold > 0; }, myTurn, aim, meshes };
+window.__petanca = { get G() { return G; }, get V() { return V; }, get path() { return net?.path; }, get busy() { return !!anim || queue.length > 0 || hold > 0; }, myTurn, aim, meshes };

@@ -30,7 +30,7 @@ button{background:#fff;cursor:pointer;pointer-events:auto}button:hover{backgroun
 #fill{height:100%;width:0;background:linear-gradient(90deg,var(--sun),var(--red));background-size:100cqw}
 #mark{position:absolute;top:0;bottom:0;width:.35cqw;background:var(--ink);left:-1cqw}
 #help{grid-column:1/-1;margin:0;font-size:1.3cqw;text-align:center}
-#corner{position:absolute;right:2cqw;bottom:1.6cqw;display:flex;gap:.5cqw}#corner button{font-size:1.25cqw;padding:.45cqw .8cqw}
+#corner{position:absolute;right:2cqw;bottom:1.6cqw;display:flex;gap:.5cqw}#corner{align-items:center}#path{color:#fff;font-size:1.25cqw;text-shadow:0 0 .4cqw #000,0 0 .2cqw #000}#corner button{font-size:1.25cqw;padding:.45cqw .8cqw}
 .panel{position:absolute;font-size:1.6cqw}
 #menu{left:0;top:0;bottom:0;width:34cqw;padding:5cqw 4cqw;background:var(--sun);display:flex;flex-direction:column;justify-content:center;gap:2.4cqw}
 h1{font:5.6cqw/1 Bowlby,sans-serif;margin:0;color:var(--blue);letter-spacing:-.02em}

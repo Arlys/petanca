@@ -1,0 +1,19 @@
+name: Comprobar servidores online
+on:
+  push:
+    branches: [main]
+    paths: [src/relay.js, src/net.js, test/servers.mjs, .github/workflows/servidores.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node test/servers.mjs
