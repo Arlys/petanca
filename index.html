@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Petanca</title><link rel="icon" href="data:,"></head>
+<body>
+<div id="stage">
+  <canvas id="view"></canvas>
+  <div id="hud" hidden>
+    <section id="score">
+      <div class="row" id="p0"><i></i><b class="name"></b><span class="left"></span><strong></strong></div>
+      <div class="row" id="p1"><i></i><b class="name"></b><span class="left"></span><strong></strong></div>
+      <p id="point"></p>
+    </section>
+    <section id="pip"><span>Vista del boliche</span></section>
+    <div id="toast"></div>
+    <section id="throw">
+      <div id="lofts"><button data-l="22">1 Rodar</button><button data-l="45">2 Media</button><button data-l="64">3 Alta</button></div>
+      <div id="gauge"><svg viewBox="0 0 100 100"><path d="M10 90H92M10 90V8" /><path id="arc" d="" /></svg><span id="deg"></span></div>
+      <div id="power"><div id="fill"></div><div id="mark"></div></div>
+      <p id="help">Mueve el ratón para apuntar. Mantén pulsado y suelta para lanzar. Rueda: altura. Espacio: ver el boliche.</p>
+    </section>
+    <div id="corner"><button id="mute">Sonido: sí</button><button id="quit">Salir</button></div>
+  </div>
+  <div id="menu" class="panel">
+    <h1>Petanca</h1>
+    <div class="page" id="home">
+      <label for="name">Tu nombre</label><input id="name" maxlength="14" autocomplete="off" placeholder="Jugador">
+      <button class="big" id="create">Crear partida online</button>
+      <form id="joinForm"><input id="code" maxlength="5" autocomplete="off" placeholder="Código" aria-label="Código de la partida"><button>Unirse</button></form>
+      <button id="local">Dos jugadores en este PC</button>
+      <p id="err" role="alert"></p>
+    </div>
+    <div class="page" id="wait" hidden>
+      <p id="waitText"></p><output id="codeOut"></output>
+      <button id="copy">Copiar</button><button id="cancel">Cancelar</button>
+    </div>
+  </div>
+  <div id="over" class="panel" hidden><h2></h2><p></p><button class="big" id="again">Revancha</button><button id="toMenu">Volver al menú</button></div>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body></html>

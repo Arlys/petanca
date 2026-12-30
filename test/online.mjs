@@ -1,0 +1,28 @@
+// Dos navegadores conectados por WebRTC con un servidor PeerJS local.
+import { createRequire } from 'module'; const { chromium } = createRequire('/')('playwright');
+import { PeerServer } from 'peer';
+const T0 = Date.now(), log = (...a) => console.log(((Date.now() - T0) / 1000).toFixed(0) + 's', ...a);
+const url = new URL('../dist/index.html', import.meta.url).href;
+PeerServer({ port: 9123, host: '127.0.0.1', path: '/' });
+const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns'] });
+const mk = async n => { const c = await b.newContext({ viewport: { width: 320, height: 180 } }), p = await c.newPage(); p.setDefaultTimeout(40000);
+  p.on('pageerror', e => console.log(n, 'ERR', e.message)); await p.addInitScript(() => { window.PEER_OPTIONS = { host: '127.0.0.1', port: 9123, path: '/', secure: false, config: { iceServers: [] } }; });
+  await p.goto(url); await p.waitForFunction('window.__petanca'); await p.fill('#name', n); return p; };
+const [A, B] = await Promise.all([mk('Ana'), mk('Leo')]);
+log('cargados'); await B.fill('#code', 'ZZZZZ'); await B.click('#joinForm button'); await B.waitForFunction(() => document.querySelector('#err').textContent); log('código malo:', await B.textContent('#err'));
+await A.click('#create'); await A.waitForFunction(() => document.querySelector('#codeOut').textContent.length === 5);
+const code = await A.textContent('#codeOut'); await B.fill('#code', code.toLowerCase()); await B.click('#joinForm button');
+const same = async () => { const f = p => p.evaluate(() => JSON.stringify(__petanca.G)); const [x, y] = await Promise.all([f(A), f(B)]); if (x !== y) throw Error('DESINCRONIZADO\n' + x + '\n' + y); return JSON.parse(x); };
+const turn = async () => { const p = await Promise.any([A, B].map(p => p.waitForFunction('__petanca.myTurn()').then(() => p))); const q = p === A ? B : A;
+  if (await q.evaluate('__petanca.myTurn()')) throw Error('los dos tienen turno');
+  const left = await q.evaluate(() => JSON.stringify(__petanca.G));
+  await p.mouse.move(160, 80); await p.mouse.down(); await p.waitForFunction('__petanca.aim.power >= .38', null, { polling: 'raf' }); await p.mouse.up();
+  await q.waitForFunction(l => JSON.stringify(__petanca.G) !== l, left); const g = await same(); log(p === A ? 'Ana' : 'Leo', 'lanza ->', g.phase, g.left.join('/'), 'turno', g.names[g.turn]); };
+await A.waitForFunction('__petanca.G'); await B.waitForFunction('__petanca.G'); await same();
+for (let i = 0; i < 3; i++) await turn();
+log('desconexión');
+const before = await same(); await B.reload(); await B.waitForFunction('window.__petanca'); await A.waitForFunction(() => /desconectado/.test(document.querySelector('#toast').textContent)); log('Ana ve:', await A.textContent('#toast'));
+await B.fill('#code', code); await B.click('#joinForm button'); await B.waitForFunction('__petanca.G'); const after = await same();
+if (JSON.stringify(after.balls) !== JSON.stringify(before.balls)) throw Error('se perdió la partida'); log('vuelve y la partida sigue'); await turn();
+await A.click('#quit'); await B.waitForFunction(() => !document.querySelector('#menu').hidden && document.querySelector('#err').textContent, null, { timeout: 60000 }); log('Leo tras salir Ana:', await B.textContent('#err'));
+log('ONLINE OK'); await b.close(); process.exit(0);
