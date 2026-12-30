@@ -93,7 +93,7 @@ function loftUI() {
 let lastThrow = null, behind = 0;
 function shoot() {
   const id = currentId(G), shot = { yaw: aim.yaw, loft: aim.loft * RAD, power: aim.power };
-  $('#mark').style.left = `${aim.power * 100}%`;
+  $('#mark').style.bottom = `${aim.power * 100}%`;
   const s = simulate(G, id, shot);
   lastThrow = { k: 'throw', seq: G.seq, ...s, data: s.data.buffer };
   net?.send(lastThrow);
@@ -165,7 +165,7 @@ function frame(now) {
   const mine = myTurn(), idle = V && !anim && !queue.length && hold <= 0 && (V.phase === 'jack' || V.phase === 'boule');
   if (!mine) aim.charging = false;
   if (aim.charging) { aim.t += dt; const x = (aim.t / 1.7) % 2; aim.power = x < 1 ? x : 2 - x; }
-  $('#fill').style.width = `${(aim.charging ? aim.power : 0) * 100}%`;
+  $('#fill').style.clipPath = `inset(${100 - (aim.charging ? aim.power : 0) * 100}% 0 0 0)`;
   if (mine) {
     if (keys.a) aim.yaw -= dt * .06; if (keys.d) aim.yaw += dt * .06;
     if (keys.w) setLoft(aim.loft + dt * 25); if (keys.s) setLoft(aim.loft - dt * 25);
@@ -173,7 +173,7 @@ function frame(now) {
     if (net && now - lastSent > (net.path === 'directa' ? 80 : 250)) { lastSent = now; net.send({ k: 'aim', yaw: aim.yaw, p: aim.charging ? aim.power : 0 }, true); }
   }
   arrow.visible = !!idle && !peek; arrow.rotation.z = -(mine ? aim.yaw : remote.yaw);
-  if (idle) { arrow.material.color.set(COLORS[V.turn]); const p = mine ? (aim.charging ? aim.power : 0) : remote.power, m = meshes.get(currentId(V)); m?.position.set(RELEASE.x, RELEASE.y - Math.sin(p * 1.5) * .22, RELEASE.z + p * .45); }
+  if (idle) { arrow.material.color.set(COLORS[V.turn]); const p = mine ? (aim.charging ? aim.power : 0) : remote.power, m = meshes.get(currentId(V)); m?.position.set(RELEASE.x, RELEASE.y - Math.sin(p * 1.5) * .06, RELEASE.z + p * .16); }
   const moving = !!anim || aim.charging || remote.power > 0;
   if (moving || wasMoving) renderer.shadowMap.needsUpdate = true; wasMoving = moving;
   camera(dt);
@@ -181,7 +181,7 @@ function frame(now) {
   renderer.setScissorTest(false); renderer.setViewport(0, 0, w, h); renderer.clear(); renderer.render(scene, cam);
   if (V?.jack) {
     const el = $('#pip'), x = el.offsetLeft + el.clientLeft, y = h - el.offsetTop - el.clientTop - el.clientHeight, s = el.clientWidth;
-    const jm = meshes.get('jack')?.position ?? V.jack, st = standing(V), z = THREE.MathUtils.clamp((st.best ?? 1.2) * 1.35, .6, 1.6);
+    const jm = meshes.get('jack')?.position ?? V.jack, st = standing(V), z = THREE.MathUtils.clamp((st.best ?? 1.2) * 1.35, .6, 3);
     top.left = top.bottom = -z; top.right = top.top = z; top.position.set(jm.x, 2.4, jm.z); top.lookAt(jm.x, 0, jm.z); top.updateProjectionMatrix();
     const av = arrow.visible; arrow.visible = false;
     renderer.setScissorTest(true); renderer.setScissor(x, y, s, s); renderer.setViewport(x, y, s, s); renderer.clear(); renderer.render(scene, top);
@@ -215,7 +215,7 @@ document.querySelectorAll('#lofts button').forEach(b => (b.onclick = () => { set
 
 // ---- partida y menú ----
 function load(g) {
-  G = V = g; queue = []; anim = null; hold = 0; paused = false; aim.charging = false; $('#mark').style.left = '-1cqw';
+  G = V = g; queue = []; anim = null; hold = 0; paused = false; aim.charging = false; $('#mark').style.bottom = '-1cqw';
   showPath(); $('#menu').hidden = true; $('#hud').hidden = false; $('#over').hidden = true; syncMeshes(); hud(); announce();
   if (V.phase === 'over') over();
 }
